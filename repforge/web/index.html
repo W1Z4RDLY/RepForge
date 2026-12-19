@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepForge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Rep<span>Forge</span></div>
+  <label class="field-inline">Printer
+    <select id="machine"></select>
+  </label>
+  <label class="field-inline">Port
+    <select id="port"></select>
+  </label>
+  <button id="refreshPorts" class="ghost" title="Rescan USB ports">↻</button>
+  <button id="connectBtn">Connect</button>
+  <div id="connStatus" class="chip">Not connected</div>
+  <div class="spacer"></div>
+  <div id="tempsMini" class="temps-mini"></div>
+  <button id="estop" class="danger" title="Stop all motion and heaters immediately">STOP</button>
+  <button id="quitBtn" class="ghost" title="Close RepForge">Quit</button>
+</header>
+<div id="quitOverlay" class="quit-overlay" hidden>
+  <div><h2>RepForge has been closed</h2><p>You can close this tab. Open RepForge again from your apps menu or desktop.</p></div>
+</div>
+
+<main>
+  <aside>
+    <nav class="tabs">
+      <button data-tab="model" class="active">Model</button>
+      <button data-tab="settings">Print settings</button>
+      <button data-tab="control">Printer</button>
+    </nav>
+
+    <section id="tab-model" class="tab active">
+      <div class="drop" id="dropZone">
+        <p><strong>Open an .stl file</strong> to slice, or a <strong>.gcode</strong> file from another slicer.</p>
+        <button id="openBtn">Open file…</button>
+        <input type="file" id="fileInput" accept=".stl,.STL,.gcode,.gco,.g" hidden>
+        <p class="hint">You can also drag a file onto the 3D view.</p>
+      </div>
+      <div id="modelPanel" hidden>
+        <h3 id="modelName"></h3>
+        <div class="stat-row">
+          <div><span class="label">Size (mm)</span><span id="modelSize"></span></div>
+          <div><span class="label">Triangles</span><span id="modelTris"></span></div>
+        </div>
+        <div id="fitWarn" class="warn" hidden>The model doesn't fit on the build plate. Scale it down or rotate it.</div>
+        <div class="grid2">
+          <label>Scale %<input type="number" id="tScale" step="1" min="1"></label>
+          <label>Rotate Z°<input type="number" id="tRotZ" step="15"></label>
+          <label>Move X mm<input type="number" id="tX" step="1"></label>
+          <label>Move Y mm<input type="number" id="tY" step="1"></label>
+        </div>
+        <div class="btn-row">
+          <button class="ghost" data-rot="x">Rotate 90° X</button>
+          <button class="ghost" data-rot="y">Rotate 90° Y</button>
+          <button class="ghost" id="resetTransform">Reset</button>
+        </div>
+        <p class="hint">Inch model? Set scale to 2540%. The model always sits flat on the bed.</p>
+      </div>
+      <div id="gcodePanel" hidden>
+        <h3>Ready to print</h3>
+        <div id="gcodeName" class="mono"></div>
+        <div class="stat-grid" id="summary"></div>
+        <div id="sumWarn" class="warn" hidden></div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab">
+      <div class="presets">
+        <span class="label">Material</span>
+        <div id="materialBtns" class="btn-row"></div>
+      </div>
+      <div class="presets">
+        <span class="label">Quality</span>
+        <div class="btn-row">
+          <button class="ghost" data-quality="0.3">Draft 0.3</button>
+          <button class="ghost" data-quality="0.2">Normal 0.2</button>
+          <button class="ghost" data-quality="0.1">Fine 0.1</button>
+        </div>
+      </div>
+      <form id="settingsForm" autocomplete="off"></form>
+      <label class="field-row">Motion commands
+        <select id="motion">
+          <option value="classic">Classic (works with every firmware)</option>
+          <option value="x3g">Accelerated x3g (Sailfish / MakerBot 7.x)</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="tab-control" class="tab">
+      <div class="temp-cards" id="tempCards"></div>
+      <div class="pos-row" id="posRow"></div>
+      <canvas id="tempChart" height="110"></canvas>
+      <h4>Move</h4>
+      <div class="jog">
+        <div class="jog-xy">
+          <button data-jog="y" data-dir="1">Y+</button>
+          <button data-jog="x" data-dir="-1">X−</button>
+          <button id="homeBtn" title="Home all axes">⌂</button>
+          <button data-jog="x" data-dir="1">X+</button>
+          <button data-jog="y" data-dir="-1">Y−</button>
+        </div>
+        <div class="jog-z">
+          <button data-jog="z" data-dir="-1" title="Platform up">Z− ↑</button>
+          <button data-jog="z" data-dir="1" title="Platform down">Z+ ↓</button>
+        </div>
+        <div class="jog-step">
+          <span class="label">Step mm</span>
+          <select id="jogStep"><option>0.1</option><option>1</option><option selected>10</option><option>50</option></select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="ghost" id="extrudeBtn">Extrude 10 mm</button>
+        <button class="ghost" id="retractBtn">Retract 10 mm</button>
+        <button class="ghost" id="motorsOff">Motors off</button>
+      </div>
+      <h4>Extruder</h4>
+      <label class="check-row"><input type="checkbox" id="invertExtruder"> Reverse extruder direction</label>
+      <p class="hint">Heat the extruder, then click <b>Extrude 10 mm</b>. If filament gets pulled up instead of coming out of the nozzle, change this setting and try again.</p>
+      <h4>First layer height</h4>
+      <p class="hint">Paper test: click <b>Go to paper height</b>, then slide a sheet of paper under the nozzle. It should drag slightly. Adjust with the buttons until it does. This changes the Z offset for your next slice.</p>
+      <div class="btn-row">
+        <button id="zPaper">Go to paper height</button>
+        <button class="ghost" id="zCloser" title="Bring the nozzle closer to the plate">Closer −0.05</button>
+        <button class="ghost" id="zFurther" title="Move the nozzle away from the plate">Further +0.05</button>
+      </div>
+      <div class="hint">Z offset: <b id="zOffsetVal">0.00</b> mm</div>
+      <h4>Heat</h4>
+      <div class="heat-row">
+        <label>Extruder °C<input type="number" id="setTool" value="220"></label>
+        <button id="heatTool">Heat</button>
+        <button class="ghost" id="coolTool">Off</button>
+      </div>
+      <div class="heat-row" id="bedHeatRow">
+        <label>Platform °C<input type="number" id="setBed" value="110"></label>
+        <button id="heatBed">Heat</button>
+        <button class="ghost" id="coolBed">Off</button>
+      </div>
+      <h4>Console <span class="hint">(G-code is translated for the Replicator)</span></h4>
+      <form id="consoleForm" class="console-row">
+        <input type="text" id="consoleInput" placeholder="e.g. G1 X0 Y0 F3000" autocomplete="off">
+        <button>Send</button>
+      </form>
+      <pre id="log"></pre>
+    </section>
+  </aside>
+
+  <div class="viewport" id="viewport">
+    <canvas id="gl"></canvas>
+    <div class="view-toggle">
+      <button id="viewModel" class="active">Model</button>
+      <button id="viewPaths">Toolpaths</button>
+    </div>
+    <div class="layer-ctl" id="layerCtl" hidden>
+      <span id="layerLabel">Layer</span>
+      <input type="range" id="layerSlider" min="0" max="0" value="0" orient="vertical">
+      <label class="hint"><input type="checkbox" id="onlyLayer"> only this layer</label>
+    </div>
+    <div class="legend" id="legend" hidden></div>
+    <div class="empty-msg" id="emptyMsg">Drop an STL here</div>
+    <div class="view-hint">Drag to rotate · Right-drag to pan · Scroll to zoom</div>
+  </div>
+</main>
+
+<footer>
+  <label class="quick-toggle" title="Generate support material under overhangs"><input type="checkbox" id="quickSupport"> Supports</label>
+  <button id="sliceBtn" class="primary" disabled>Slice</button>
+  <div class="progress" id="sliceProg" hidden><div></div><span></span></div>
+  <div class="dl">
+    <button class="ghost" id="saveGcode" disabled>Save G-code</button>
+    <button class="ghost" id="saveX3g" disabled title="For printing from the Replicator's SD card">Save .x3g (SD card)</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="job" id="jobBox">
+    <div class="progress big" id="jobProg"><div></div><span>Idle</span></div>
+  </div>
+  <button id="printBtn" class="primary" disabled>Print</button>
+  <button id="pauseBtn" class="ghost" hidden>Pause</button>
+  <button id="cancelBtn" class="danger-ghost" hidden>Cancel</button>
+</footer>
+
+<div id="toast"></div>
+<script src="viewer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
