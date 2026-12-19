@@ -35,7 +35,7 @@ def program_files():
                 continue
             src = os.path.join(dirpath, name)
             out.append((os.path.relpath(src, ROOT), src, False))
-    for name in ("requirements.txt", "README.md"):
+    for name in ("requirements.txt", "README.md", "LICENSE"):
         out.append((name, os.path.join(ROOT, name), False))
     return out
 

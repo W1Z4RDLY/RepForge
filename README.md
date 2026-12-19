@@ -108,3 +108,7 @@ All of these settings are in the **Support** section of Print settings. If you s
 Run the tests with `.venv/bin/python -m unittest discover tests`.
 
 Settings are saved in `~/.repforge/settings.json`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
