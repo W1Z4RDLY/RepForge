@@ -109,6 +109,12 @@ Run the tests with `.venv/bin/python -m unittest discover tests`.
 
 Settings are saved in `~/.repforge/settings.json`.
 
+## Credits
+
+RepForge is written from scratch; it doesn't contain code from ReplicatorG or MakerBot. The Replicator machine settings (steps per mm, speeds, build volume) and the homing sequence match the ones ReplicatorG 0040 uses, so prints behave the same way they did with ReplicatorG. The s3g protocol is implemented for compatibility with the printers' firmware.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+MakerBot and Replicator are trademarks of MakerBot Industries, LLC. RepForge is an independent project and is not affiliated with or endorsed by MakerBot. The names are used only to say which printers it works with.
